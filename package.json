@@ -1,0 +1,41 @@
+{
+  "name": "maker-vision-pro",
+  "version": "1.0.0",
+  "description": "Windows 10/11 GPU-accelerated all-in-one viewer for Images, Videos, Audio, SVG, DXF, GCODE, 3D Models (STL/OBJ/3MF/GLB/FBX/PLY/DAE) and Industrial CAD (STEP/IGES).",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "verify": "node tests/verify_app.mjs",
+    "build:win": "electron-builder --win portable"
+  },
+  "keywords": [
+    "maker",
+    "3d-viewer",
+    "cad-viewer",
+    "stl",
+    "obj",
+    "dxf",
+    "svg",
+    "step",
+    "gpu",
+    "electron"
+  ],
+  "author": "OneStack Team",
+  "license": "MIT",
+  "dependencies": {
+    "dxf-parser": "^1.1.2",
+    "fflate": "^0.8.2",
+    "occt-import-js": "^0.0.23",
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1"
+  },
+  "build": {
+    "appId": "com.onestack.makervision",
+    "productName": "MakerVision Pro",
+    "win": {
+      "target": "portable"
+    }
+  }
+}

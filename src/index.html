@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MakerVision Pro — 創客全能 GPU 圖影與 3D/CAD 檢視器</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/build/three.module.js",
+        "three/addons/": "./vendor/three/examples/jsm/"
+      }
+    }
+  </script>
+  <script src="vendor/dxf-parser/dist/dxf-parser.js"></script>
+  <script src="vendor/occt-import-js/dist/occt-import-js.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Toolbar -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-badge">GPU</span>
+        <div>
+          <h1>MakerVision Pro</h1>
+          <p class="subtitle">圖片・影片・音效・SVG・DXF・GCODE・3D・STEP/IGES</p>
+        </div>
+      </div>
+
+      <div class="toolbar-actions">
+        <button id="btnOpenFolder" class="btn btn-primary">📂 開啟資料夾</button>
+        <button id="btnOpenFiles" class="btn">📄 開啟檔案</button>
+        <button id="btnToggleGallery" class="btn">🗂️ 縮圖總覽</button>
+        <button id="btnSwapDock" class="btn" title="切換側邊欄靠左或靠右">⇄ 左右換邊</button>
+        <label class="toggle-chip" title="包含子資料夾">
+          <input type="checkbox" id="chkRecursive" />
+          <span>遞迴掃描</span>
+        </label>
+        <button id="btnDiagnostics" class="btn btn-accent">🩺 一鍵檢測電腦與 GPU</button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="workspace" id="workspace">
+      <!-- Movable & Resizable Sidebar -->
+      <aside class="sidebar" id="sidebar">
+        <div class="folder-tree-section" id="folderTreeSection">
+          <div class="section-title">
+            <span>📁 本機資料夾瀏覽</span>
+            <div class="view-mode-btns">
+              <button id="btnSwapVertical" class="mini-btn" title="對調資料夾與檔案清單上下位置">⇅</button>
+              <button id="btnRefreshTree" class="mini-btn" title="重新整理">🔄</button>
+            </div>
+          </div>
+          <div id="folderTree" class="folder-tree"></div>
+        </div>
+
+        <div class="resizer-h" id="resizerH" title="上下拖曳調整欄位高度"></div>
+
+        <div class="file-browser-section" id="fileBrowserSection">
+          <div class="sidebar-header">
+            <input type="text" id="searchInput" class="search-input" placeholder="🔍 搜尋檔名或副檔名..." />
+            <div class="filter-tabs" id="filterTabs">
+              <button class="filter-btn active" data-cat="all">全部</button>
+              <button class="filter-btn" data-cat="3d">3D/CAD</button>
+              <button class="filter-btn" data-cat="2d">2D/向量</button>
+              <button class="filter-btn" data-cat="image">圖片/貼圖</button>
+              <button class="filter-btn" data-cat="media">影音/音效</button>
+            </div>
+          </div>
+          <div class="file-count-bar">
+            <span id="fileCountLabel">尚未載入資料夾</span>
+            <div class="view-mode-btns">
+              <div class="thumb-size-ctrl" title="調整縮圖大小（亦支援 Ctrl+滾輪）">
+                <span>🔍</span>
+                <input type="range" id="thumbSizeSlider" min="90" max="360" step="10" value="140" />
+                <span id="thumbSizeLabel">140px</span>
+              </div>
+              <button id="btnSideGrid" class="mini-btn active" title="側欄縮圖">⊞</button>
+              <button id="btnSideList" class="mini-btn" title="精簡清單">☰</button>
+            </div>
+          </div>
+          <ul id="fileList" class="file-list side-grid-mode"></ul>
+        </div>
+      </aside>
+
+      <!-- Horizontal Resizer (Left <-> Right Width) -->
+      <div class="resizer-v" id="resizerV" title="左右拖曳調整側邊欄寬度（雙擊重置）"></div>
+
+      <!-- Center Viewport -->
+      <section class="viewport-area" id="dropZone">
+        <!-- Viewport Controls Overlay -->
+        <div class="viewport-hud-top">
+          <div class="file-title-pill" id="currentFileLabel">準備就緒 — 請選擇或拖放任何創客檔案</div>
+          <div class="hud-controls" id="controls3D" style="display:none;">
+            <button id="btnWireframe" class="chip">網格線框</button>
+            <button id="btnGrid" class="chip active">地板格線</button>
+            <button id="btnAutoRotate" class="chip">自動旋轉</button>
+            <button id="btnResetCam" class="chip">重置視角</button>
+            <button id="btnSnapshot" class="chip">📸 截圖</button>
+          </div>
+          <div class="hud-controls" id="controls2D" style="display:none;">
+            <button id="btnReset2D" class="chip">重置縮放</button>
+            <button id="btnBackdrop2D" class="chip">切換透明底紋</button>
+          </div>
+        </div>
+
+        <!-- Empty Welcome State -->
+        <div id="emptyState" class="empty-state">
+          <div class="empty-icon">🧊</div>
+          <h2>拖放任何圖片、影片、音效、2D 向量或 3D / CAD 模型到此處</h2>
+          <p>支援 Win10 / Win11 硬體加速渲染：PNG, JPG, WEBP, TGA, MP4, MOV, WAV, MP3, OGG, SVG, DXF, GCODE, STL, OBJ, 3MF, GLB, FBX, PLY, DAE, STEP, IGES</p>
+          <div class="empty-actions">
+            <button id="btnWelcomeFolder" class="btn btn-primary">📂 選擇創客資產資料夾</button>
+            <button id="btnWelcomeFiles" class="btn">📄 瀏覽單一檔案</button>
+          </div>
+        </div>
+
+        <!-- Render Containers -->
+        <div id="galleryContainer" class="viewer-layer gallery-container" style="display:none;"></div>
+        <div id="viewer3DContainer" class="viewer-layer" style="display:none;"></div>
+        <div id="viewer2DContainer" class="viewer-layer viewer-2d-container" style="display:none;"></div>
+        <div id="viewerMediaContainer" class="viewer-layer viewer-media-container" style="display:none;"></div>
+
+        <!-- Bottom Telemetry & Inspector Bar -->
+        <div class="viewport-hud-bottom">
+          <div id="telemetryLeft" class="telemetry-group">
+            <span class="badge-gpu" id="gpuBadge">GPU: 偵測中...</span>
+            <span class="badge-fps" id="fpsBadge">-- FPS</span>
+          </div>
+          <div id="telemetryRight" class="telemetry-group">
+            <span id="metaDims">尺寸: --</span>
+            <span id="metaExtra">細節: --</span>
+            <button id="btnShowInExplorer" class="chip" style="display:none;">📁 在檔案總管顯示</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Diagnostics Modal -->
+  <div id="diagModal" class="modal-backdrop" style="display:none;">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>🩺 Windows 電腦狀況與 GPU 算力診斷報告</h2>
+        <button id="btnCloseDiag" class="btn-close">✕</button>
+      </div>
+      <div id="diagBody" class="modal-body">
+        <p>正在掃描硬體與 GPU 管線...</p>
+      </div>
+      <div class="modal-footer">
+        <button id="btnReRunDiag" class="btn btn-primary">🔄 重新執行系統檢測</button>
+        <button id="btnCloseDiag2" class="btn">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
